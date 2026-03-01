@@ -1,0 +1,102 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+from sqlalchemy import func, case
+from ..database import SessionLocal
+from .. import models
+
+router = APIRouter(prefix="/analytics", tags=["Analytics"])
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+# -------------------- SUMMARY ENDPOINT --------------------
+
+@router.get("/summary")
+def get_summary(db: Session = Depends(get_db)):
+    total_records = db.query(models.WaterData).count()
+
+    high_risk = db.query(models.WaterData).filter(
+        models.WaterData.risk_level == "High"
+    ).count()
+
+    critical = db.query(models.WaterData).filter(
+        models.WaterData.risk_level == "Critical"
+    ).count()
+
+    moderate = db.query(models.WaterData).filter(
+        models.WaterData.risk_level == "Moderate"
+    ).count()
+
+    low = db.query(models.WaterData).filter(
+        models.WaterData.risk_level == "Low"
+    ).count()
+
+    return {
+        "total_records": total_records,
+        "low_risk": low,
+        "moderate_risk": moderate,
+        "high_risk": high_risk,
+        "critical_risk": critical
+    }
+
+
+# -------------------- ZONE RANKING ENDPOINT --------------------
+
+@router.get("/zone-ranking")
+def zone_ranking(db: Session = Depends(get_db)):
+
+    results = (
+        db.query(
+            models.WaterData.zone_id,
+            func.count(models.WaterData.id).label("total_records"),
+            func.sum(
+                case(
+                    (models.WaterData.risk_level == "High", 1),
+                    else_=0
+                )
+            ).label("high_risk_count")
+        )
+        .group_by(models.WaterData.zone_id)
+        .all()
+    )
+
+    response = []
+
+    for row in results:
+        total = row.total_records
+        high = row.high_risk_count or 0
+        risk_percentage = (high / total) * 100 if total > 0 else 0
+
+        response.append({
+            "zone_id": row.zone_id,
+            "total_records": total,
+            "high_risk_count": high,
+            "high_risk_percentage": round(risk_percentage, 2)
+        })
+
+    return response
+@router.get("/trend")
+def risk_trend(db: Session = Depends(get_db)):
+
+    records = (
+        db.query(
+            models.WaterData.timestamp,
+            models.WaterData.anomaly_score
+        )
+        .order_by(models.WaterData.timestamp)
+        .all()
+    )
+
+    return [
+        {
+            "timestamp": r.timestamp,
+            "anomaly_score": r.anomaly_score
+        }
+        for r in records
+    ]
