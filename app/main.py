@@ -10,3 +10,7 @@ app = FastAPI(title="AI Smart Water Intelligence API")
 
 app.include_router(water.router)
 app.include_router(analytics.router)
+
+@app.get("/")
+def read_root():
+    return {"status": "healthy", "message": "Welcome to AI Smart Water Intelligence API"}

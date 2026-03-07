@@ -2,9 +2,10 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func, case
 from ..database import SessionLocal
-from .. import models
+from .. import models, schemas
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
+
 
 
 def get_db():
@@ -14,6 +15,24 @@ def get_db():
     finally:
         db.close()
 
+
+@router.get("", response_model=schemas.AnalyticsAnomalyResponse)
+@router.get("/", response_model=schemas.AnalyticsAnomalyResponse)
+def get_analytics(db: Session = Depends(get_db)):
+    latest = db.query(models.WaterData).order_by(models.WaterData.timestamp.desc()).first()
+    if not latest:
+        return {"status": "No data", "parameter": "None", "value": 0.0}
+        
+    if latest.ph < 6.5 or latest.ph > 8.5:
+        return {"status": "Anomaly detected", "parameter": "pH", "value": latest.ph}
+    elif latest.temperature < 10 or latest.temperature > 35:
+        return {"status": "Anomaly detected", "parameter": "Temperature", "value": latest.temperature}
+    elif latest.turbidity > 5.0:
+        return {"status": "Anomaly detected", "parameter": "Turbidity", "value": latest.turbidity}
+    elif latest.conductivity > 800:
+        return {"status": "Anomaly detected", "parameter": "Conductivity", "value": latest.conductivity}
+    
+    return {"status": "Normal", "parameter": "All", "value": 0.0}
 
 # -------------------- SUMMARY ENDPOINT --------------------
 

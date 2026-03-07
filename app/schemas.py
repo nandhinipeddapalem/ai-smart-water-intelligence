@@ -1,19 +1,29 @@
 from pydantic import BaseModel
 from datetime import datetime
+from typing import Optional
 
 class WaterDataCreate(BaseModel):
-    zone_id: str
-    flow_rate: float
-    pressure: float
+    ph: float
+    temperature: float
+    turbidity: float
+    conductivity: float
+    zone_id: Optional[str] = "Zone-1"
 
 class WaterDataResponse(BaseModel):
     id: int
     zone_id: str
-    flow_rate: float
-    pressure: float
+    ph: float
+    temperature: float
+    turbidity: float
+    conductivity: float
     anomaly_score: float
     risk_level: str
     timestamp: datetime
 
     class Config:
         from_attributes = True
+
+class AnalyticsAnomalyResponse(BaseModel):
+    status: str
+    parameter: str
+    value: float
